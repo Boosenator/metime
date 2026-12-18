@@ -10,12 +10,11 @@ import { readServicesSync } from "@/lib/services/storage"
 export const revalidate = 3600
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { photos, videos } = await readPortfolioData()
+  const { photos } = await readPortfolioData()
   const activePhotosCount = photos.filter((p) => !p.excluded).length
-  const totalCount = activePhotosCount + videos.filter((v) => !v.excluded).length
   const description =
-    totalCount > 0
-      ? `Портфоліо MeTime Studio — ${totalCount} робіт з весільної, танцювальної, дитячої та портретної зйомки у Черкасах.`
+    activePhotosCount > 0
+      ? `Портфоліо MeTime Studio — ${activePhotosCount} фоторобіт з весільної, танцювальної, дитячої та портретної зйомки у Черкасах.`
       : "Портфоліо MeTime Studio — весільна, танцювальна, дитяча, портретна та бренд-зйомка у Черкасах."
   const ogDescription =
     activePhotosCount > 0
