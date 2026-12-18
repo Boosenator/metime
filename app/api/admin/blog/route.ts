@@ -13,7 +13,10 @@ function getUkContent(body: Partial<BlogPost>): BlogPostTranslation {
   }
 }
 
-export async function GET() {
+export async function GET(request: Request) {
+  const authError = requireAdminAuth(request)
+  if (authError) return authError
+
   const posts = await readBlogPosts()
   return NextResponse.json(posts)
 }

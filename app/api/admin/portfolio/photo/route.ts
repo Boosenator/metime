@@ -26,14 +26,14 @@ export async function DELETE(request: Request) {
   }
 
   try {
-    const photos = await readPhotos()
+    const photos = await readPhotos({ fresh: true })
     const photo = photos.find((item) => item.id === photoId)
     if (!photo) {
       return NextResponse.json({ error: "Photo not found" }, { status: 404 })
     }
 
     const nextPhotos = photos.filter((item) => item.id !== photoId)
-    const layout = await readLayout(nextPhotos)
+    const layout = await readLayout(nextPhotos, { fresh: true })
     const nextLayout = {
       ...layout,
       cells: layout.cells.filter((cell) => cell.photoId !== photoId),

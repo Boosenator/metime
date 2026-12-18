@@ -25,11 +25,20 @@ function readLocalJson<T>(path: string): T | null {
   }
 }
 
-async function readBlobJson<T>(pathname: string): Promise<T | null> {
+type ReadPricingOptions = {
+  fresh?: boolean
+}
+
+const PUBLIC_REVALIDATE_SECONDS = 3600
+
+async function readBlobJson<T>(pathname: string, options?: ReadPricingOptions): Promise<T | null> {
   try {
     const blob = await head(pathname)
     if (!blob?.downloadUrl) return null
-    const response = await fetch(blob.downloadUrl, { cache: "no-store" })
+    const fetchInit: RequestInit & { next?: { revalidate?: number } } = options?.fresh
+      ? { cache: "no-store" }
+      : { next: { revalidate: PUBLIC_REVALIDATE_SECONDS } }
+    const response = await fetch(blob.downloadUrl, fetchInit)
     if (!response.ok) return null
     return (await response.json()) as T
   } catch {
@@ -57,11 +66,11 @@ function normalizePricingData(data: Partial<PricingData> | null | undefined): Pr
   }
 }
 
-export async function readPricingData(): Promise<PricingData | null> {
+export async function readPricingData(options?: ReadPricingOptions): Promise<PricingData | null> {
   const local = normalizePricingData(readLocalJson<PricingData>(PRICING_JSON))
 
   if (useBlobStorage()) {
-    const blob = await readBlobJson<PricingData>(BLOB_PRICING_JSON)
+    const blob = await readBlobJson<PricingData>(BLOB_PRICING_JSON, options)
     const normalizedBlob = normalizePricingData(blob)
     if (normalizedBlob) return normalizedBlob
   }

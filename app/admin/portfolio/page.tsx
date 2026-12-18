@@ -17,6 +17,6 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 export default async function AdminPortfolioPage() {
-  const { photos, videos, heroVideos, layout } = await readPortfolioData()
+  const { photos, videos, heroVideos, layout } = await readPortfolioData({ fresh: true })
   return <AdminPortfolioEditor initialPhotos={photos} initialVideos={videos} initialHeroVideos={heroVideos} initialLayout={layout} />
 }

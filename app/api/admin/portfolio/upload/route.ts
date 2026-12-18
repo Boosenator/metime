@@ -1,5 +1,6 @@
 import { createHash } from "crypto"
 import { NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import sharp from "sharp"
 import { requireAdminAuth } from "@/lib/portfolio/admin-auth"
 import { readPhotos, savePhotosData, savePortfolioImage } from "@/lib/portfolio/storage"
@@ -17,7 +18,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "No files uploaded" }, { status: 400 })
   }
 
-  const existing: PhotoMeta[] = await readPhotos()
+  const existing: PhotoMeta[] = await readPhotos({ fresh: true })
 
   const added: PhotoMeta[] = []
 
@@ -73,6 +74,8 @@ export async function POST(request: Request) {
     }
 
     await savePhotosData(existing)
+    revalidatePath("/")
+    revalidatePath("/portfolio")
     return NextResponse.json({ ok: true, added })
   } catch (error) {
     console.error("Failed to upload portfolio files", error)

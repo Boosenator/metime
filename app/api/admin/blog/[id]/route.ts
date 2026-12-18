@@ -13,7 +13,10 @@ function getUkContent(existing: BlogPost, body: Partial<BlogPost>): BlogPostTran
   }
 }
 
-export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: Request, { params }: { params: Promise<{ id: string }> }) {
+  const authError = requireAdminAuth(request)
+  if (authError) return authError
+
   const { id } = await params
   const posts = await readBlogPosts()
   const post = posts.find((p) => p.id === id)

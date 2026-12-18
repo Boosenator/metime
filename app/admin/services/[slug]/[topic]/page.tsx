@@ -16,7 +16,7 @@ export default async function AdminServiceTopicPage({
   params: Promise<{ slug: string; topic: string }>
 }) {
   const { slug, topic: topicSlug } = await params
-  const result = await getTopic(slug, topicSlug)
+  const result = await getTopic(slug, topicSlug, { fresh: true })
   if (!result) notFound()
   return <AdminServiceTopicEditor service={result.service} topic={result.topic} />
 }

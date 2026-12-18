@@ -8,17 +8,34 @@ import { readServicesSync } from "@/lib/services/storage"
 import { getLocalizedTopic, normalizeContentLocale } from "@/lib/services/i18n"
 import { absoluteUrl, buildBreadcrumbJsonLd, SITE_NAME, OG_IMAGE } from "@/lib/seo"
 
-export const metadata: Metadata = {
-  title: "Блог",
-  description:
-    "Корисні статті про підготовку до фотосесії, вибір фотографа і зйомки від MeTime Studio — Черкаси.",
-  alternates: { canonical: "/blog" },
-  openGraph: {
-    title: `Блог | ${SITE_NAME}`,
-    description: "Поради, гайди і відповіді на часті запитання від MeTime Studio.",
-    url: absoluteUrl("/blog"),
-    images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: `${SITE_NAME} блог` }],
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const posts = await readBlogPosts()
+  const publishedPosts = posts.filter((p) => p.published)
+
+  return {
+    title: "Блог",
+    description:
+      "Корисні статті про підготовку до фотосесії, вибір фотографа і зйомки від MeTime Studio — Черкаси.",
+    alternates: { canonical: "/blog" },
+    openGraph: {
+      title: `Блог | ${SITE_NAME}`,
+      description: "Поради, гайди і відповіді на часті запитання від MeTime Studio.",
+      url: absoluteUrl("/blog"),
+      images: [{ url: OG_IMAGE, width: 1200, height: 630, alt: `${SITE_NAME} блог` }],
+    },
+    ...(publishedPosts.length === 0
+      ? {
+          robots: {
+            index: false,
+            follow: false,
+            googleBot: {
+              index: false,
+              follow: false,
+            },
+          },
+        }
+      : {}),
+  }
 }
 
 export const dynamic = "force-dynamic"

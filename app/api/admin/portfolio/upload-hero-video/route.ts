@@ -1,5 +1,6 @@
 import { createHash } from "crypto"
 import { NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { requireAdminAuth } from "@/lib/portfolio/admin-auth"
 import { readVideos, saveVideosData } from "@/lib/portfolio/storage"
 import type { VideoMeta } from "@/lib/portfolio/types"
@@ -56,12 +57,14 @@ export async function POST(request: Request) {
   }
 
   try {
-    const existing = await readVideos()
+    const existing = await readVideos({ fresh: true })
     const existingIndex = existing.findIndex((item) => item.src === video.src || item.filename === video.filename)
 
     if (existingIndex === -1) {
       const next = [...existing, video]
       await saveVideosData(next)
+      revalidatePath("/")
+      revalidatePath("/portfolio")
       return NextResponse.json({ ok: true, video })
     }
 
@@ -74,6 +77,8 @@ export async function POST(request: Request) {
 
     const next = existing.map((item, index) => (index === existingIndex ? merged : item))
     await saveVideosData(next)
+    revalidatePath("/")
+    revalidatePath("/portfolio")
     return NextResponse.json({ ok: true, video: merged })
   } catch (error) {
     console.error("Failed to register hero video", error)

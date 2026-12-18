@@ -6,9 +6,12 @@ import type { TopicBlock } from "@/lib/services/types"
 
 type Params = { params: Promise<{ slug: string; topicSlug: string }> }
 
-export async function GET(_req: Request, { params }: Params) {
+export async function GET(request: Request, { params }: Params) {
+  const authError = requireAdminAuth(request)
+  if (authError) return authError
+
   const { slug, topicSlug } = await params
-  const services = await readServices()
+  const services = await readServices({ fresh: true })
   const service = services.find((s) => s.slug === slug)
   if (!service) return NextResponse.json({ error: "Service not found" }, { status: 404 })
   const topic = service.topics.find((t) => t.slug === topicSlug)
@@ -23,8 +26,12 @@ export async function PUT(request: Request, { params }: Params) {
     // 1. Auth
     const authError = requireAdminAuth(request)
     if (authError) {
-      log.push("AUTH_FAIL: wrong or missing password")
-      return NextResponse.json({ error: "Unauthorized", log }, { status: 401 })
+      const errorMessage =
+        authError.status === 503
+          ? "Admin authentication is not configured"
+          : "Unauthorized"
+      log.push(`AUTH_FAIL: ${errorMessage}`)
+      return NextResponse.json({ error: errorMessage, log }, { status: authError.status })
     }
     log.push("AUTH_OK")
 

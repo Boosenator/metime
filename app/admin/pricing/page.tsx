@@ -17,6 +17,6 @@ export const metadata: Metadata = {
 export const dynamic = "force-dynamic"
 
 export default async function AdminPricingPage() {
-  const pricingData = await readPricingData()
+  const pricingData = await readPricingData({ fresh: true })
   return <AdminPricingEditor initialPricingData={pricingData} />
 }

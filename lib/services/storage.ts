@@ -21,12 +21,21 @@ function readLocalServices(): ServiceData[] {
   }
 }
 
-async function readBlobJson<T>(pathname: string): Promise<T | null> {
+type ReadServicesOptions = {
+  fresh?: boolean
+}
+
+const PUBLIC_REVALIDATE_SECONDS = 3600
+
+async function readBlobJson<T>(pathname: string, options?: ReadServicesOptions): Promise<T | null> {
   try {
     const { blobs } = await list({ prefix: pathname })
     const blob = blobs.find((b) => b.pathname === pathname)
     if (!blob) return null
-    const res = await fetch(blob.url, { cache: "no-store" })
+    const fetchInit: RequestInit & { next?: { revalidate?: number } } = options?.fresh
+      ? { cache: "no-store" }
+      : { next: { revalidate: PUBLIC_REVALIDATE_SECONDS } }
+    const res = await fetch(blob.url, fetchInit)
     if (!res.ok) return null
     return (await res.json()) as T
   } catch {
@@ -49,9 +58,9 @@ export function readServicesSync(): ServiceData[] {
 }
 
 // Async read — Blob first (latest admin edits), falls back to local bundle
-export async function readServices(): Promise<ServiceData[]> {
+export async function readServices(options?: ReadServicesOptions): Promise<ServiceData[]> {
   if (useBlobStorage()) {
-    const blob = await readBlobJson<ServiceData[]>(BLOB_KEY)
+    const blob = await readBlobJson<ServiceData[]>(BLOB_KEY, options)
     if (blob && blob.length > 0) {
       console.log("[services/storage] readServices: source=BLOB")
       return blob
@@ -66,7 +75,7 @@ export async function readServices(): Promise<ServiceData[]> {
 // Used by PUT routes to prevent accidentally overwriting Blob with stale local data.
 export async function readServicesFromBlob(): Promise<ServiceData[] | null> {
   if (!useBlobStorage()) return null
-  return readBlobJson<ServiceData[]>(BLOB_KEY)
+  return readBlobJson<ServiceData[]>(BLOB_KEY, { fresh: true })
 }
 
 // Write — Blob on Vercel, local file in dev
@@ -92,13 +101,13 @@ export function getTopicSync(serviceSlug: string, topicSlug: string) {
 }
 
 // Async helpers for page renders (ISR / admin) — get latest from Blob
-export async function getService(slug: string): Promise<ServiceData | undefined> {
-  const services = await readServices()
+export async function getService(slug: string, options?: ReadServicesOptions): Promise<ServiceData | undefined> {
+  const services = await readServices(options)
   return services.find((s) => s.slug === slug)
 }
 
-export async function getTopic(serviceSlug: string, topicSlug: string) {
-  const service = await getService(serviceSlug)
+export async function getTopic(serviceSlug: string, topicSlug: string, options?: ReadServicesOptions) {
+  const service = await getService(serviceSlug, options)
   const topic = service?.topics.find((t) => t.slug === topicSlug)
   if (service && topic) return { service, topic }
 

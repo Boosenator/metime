@@ -6,6 +6,6 @@ export async function GET(request: Request) {
   const authError = requireAdminAuth(request)
   if (authError) return authError
 
-  const data = await readPortfolioData()
-  return NextResponse.json(data)
+  const data = await readPortfolioData({ fresh: true })
+  return NextResponse.json(data, { headers: { "Cache-Control": "no-store" } })
 }

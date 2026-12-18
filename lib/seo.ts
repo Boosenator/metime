@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 
 export const SITE_NAME = "MeTime Studio"
+export const SITE_ALTERNATE_NAME = "MeTime"
 export const SITE_URL = "https://metime.in.ua"
 export const DEFAULT_LOCALE = "uk-UA"
 export const SITE_TITLE = "MeTime Studio | Фото та відеозйомка в Черкасах"
@@ -10,6 +11,8 @@ export const SITE_DESCRIPTION_EN =
   "MeTime Studio is a photo and video production studio in Cherkasy, Ukraine. Weddings, love story, dance, portrait, brand, and kids shoots."
 export const OG_IMAGE = "/images/hero.jpg"
 export const OG_IMAGE_PORTFOLIO = "/images/hero.jpg"
+export const STUDIO_LOGO = "/logo.png"
+export const GBP_MAPS_URL = "https://maps.google.com/?cid=15484309761715279832"
 
 export const CONTACT_INFO = {
   email: "boosyonya@gmail.com",
@@ -17,7 +20,8 @@ export const CONTACT_INFO = {
   phoneDisplay: "+38 (098) 869-23-11",
   instagram: "metime_ck",
   instagramUrl: "https://instagram.com/metime_ck",
-  city: "Cherkasy",
+  gbpUrl: GBP_MAPS_URL,
+  city: "Черкаси",
   country: "UA",
 }
 
@@ -58,9 +62,6 @@ export function buildDefaultMetadata(): Metadata {
     creator: SITE_NAME,
     publisher: SITE_NAME,
     category: "photography",
-    alternates: {
-      canonical: "/",
-    },
     openGraph: {
       type: "website",
       locale: DEFAULT_LOCALE,
@@ -109,12 +110,13 @@ export function buildStudioJsonLd() {
     "@type": ["LocalBusiness", "ProfessionalService"],
     "@id": `${SITE_URL}/#studio`,
     name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
     image: absoluteUrl(OG_IMAGE),
     logo: {
       "@type": "ImageObject",
-      url: absoluteUrl(OG_IMAGE),
-      width: 1200,
-      height: 630,
+      url: absoluteUrl(STUDIO_LOGO),
+      width: 493,
+      height: 301,
     },
     url: SITE_URL,
     telephone: CONTACT_INFO.phone,
@@ -126,10 +128,10 @@ export function buildStudioJsonLd() {
     },
     geo: {
       "@type": "GeoCoordinates",
-      latitude: 49.4444,
-      longitude: 32.0598,
+      latitude: 49.431133,
+      longitude: 32.04923,
     },
-    hasMap: "https://maps.google.com/?q=MeTime+Studio+Cherkasy+Ukraine",
+    hasMap: GBP_MAPS_URL,
     openingHoursSpecification: [
       {
         "@type": "OpeningHoursSpecification",
@@ -138,9 +140,9 @@ export function buildStudioJsonLd() {
         closes: "21:00",
       },
     ],
-    sameAs: [CONTACT_INFO.instagramUrl],
+    sameAs: [CONTACT_INFO.instagramUrl, GBP_MAPS_URL],
     description: SITE_DESCRIPTION,
-    areaServed: ["Cherkasy", "Ukraine"],
+    areaServed: ["Черкаси", "Україна"],
     priceRange: "$$",
     hasOfferCatalog: {
       "@type": "OfferCatalog",
@@ -232,6 +234,36 @@ export function buildPersonsJsonLd() {
   }))
 }
 
+const HOURLY_PRICE_RE = /\/\s*(?:год|годин|hr|hour)/iu
+
+type FlatOfferJsonLd = {
+  "@type": "Offer"
+  name: string
+  price: string
+  priceCurrency: "UAH"
+}
+
+type HourlyOfferJsonLd = {
+  "@type": "Offer"
+  name: string
+  priceSpecification: {
+    "@type": "UnitPriceSpecification"
+    price: string
+    priceCurrency: "UAH"
+    unitCode: "HUR"
+    unitText: "HOUR"
+  }
+}
+
+type ServiceOfferJsonLd = FlatOfferJsonLd | HourlyOfferJsonLd
+
+function extractNumericPrice(raw: string): string | null {
+  const match = raw.match(/\d[\d\s\u00A0\u202F]*/)
+  if (!match) return null
+  const digits = match[0].replace(/\D/g, "")
+  return digits.length > 0 ? digits : null
+}
+
 export function buildServiceOffersJsonLd(
   services: Array<{
     name: string
@@ -245,15 +277,37 @@ export function buildServiceOffersJsonLd(
     name: service.name,
     url: absoluteUrl(`/${service.slug}`),
     provider: { "@type": "LocalBusiness", "@id": `${SITE_URL}/#studio` },
-    areaServed: { "@type": "City", name: "Cherkasy" },
-    offers: service.packages
-      .filter((p) => p.price)
-      .map((pkg) => ({
-        "@type": "Offer",
-        name: pkg.name,
-        price: pkg.price!.replace(/\D/g, ""),
-        priceCurrency: "UAH",
-      })),
+    areaServed: { "@type": "City", name: CONTACT_INFO.city },
+    offers: service.packages.flatMap<ServiceOfferJsonLd>((pkg) => {
+      if (!pkg.price) return []
+      const numericPrice = extractNumericPrice(pkg.price)
+      if (!numericPrice) return []
+
+      if (HOURLY_PRICE_RE.test(pkg.price)) {
+        return [
+          {
+            "@type": "Offer",
+            name: pkg.name,
+            priceSpecification: {
+              "@type": "UnitPriceSpecification",
+              price: numericPrice,
+              priceCurrency: "UAH",
+              unitCode: "HUR",
+              unitText: "HOUR",
+            },
+          },
+        ]
+      }
+
+      return [
+        {
+          "@type": "Offer",
+          name: pkg.name,
+          price: numericPrice,
+          priceCurrency: "UAH",
+        },
+      ]
+    }),
   }))
 }
 
@@ -270,7 +324,7 @@ export function buildServiceJsonLd(service: { name: string; description: string;
       name: SITE_NAME,
       url: SITE_URL,
     },
-    areaServed: { "@type": "City", name: "Cherkasy" },
+    areaServed: { "@type": "City", name: CONTACT_INFO.city },
   }
 }
 
@@ -293,7 +347,12 @@ export function buildArticleJsonLd(article: {
       "@type": "Organization",
       name: SITE_NAME,
       url: SITE_URL,
-      logo: { "@type": "ImageObject", url: absoluteUrl("/icon.svg") },
+      logo: {
+        "@type": "ImageObject",
+        url: absoluteUrl(STUDIO_LOGO),
+        width: 493,
+        height: 301,
+      },
     },
     image: absoluteUrl(OG_IMAGE),
     inLanguage: "uk-UA",

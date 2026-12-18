@@ -48,16 +48,25 @@ function normalizeHeroVideos(config: Partial<HeroVideoConfig> | null | undefined
   }
 }
 
+export type ReadStorageOptions = {
+  fresh?: boolean
+}
+
+const PUBLIC_REVALIDATE_SECONDS = 3600
+
 function useBlobStorage() {
   return Boolean(process.env.BLOB_READ_WRITE_TOKEN)
 }
 
-async function readBlobJson<T>(pathname: string): Promise<T | null> {
+async function readBlobJson<T>(pathname: string, options?: ReadStorageOptions): Promise<T | null> {
   try {
     const { blobs } = await list({ prefix: pathname })
     const blob = blobs.find((b) => b.pathname === pathname)
     if (!blob) return null
-    const res = await fetch(blob.url, { cache: "no-store" })
+    const fetchInit: RequestInit & { next?: { revalidate?: number } } = options?.fresh
+      ? { cache: "no-store" }
+      : { next: { revalidate: PUBLIC_REVALIDATE_SECONDS } }
+    const res = await fetch(blob.url, fetchInit)
     if (!res.ok) return null
     return (await res.json()) as T
   } catch {
@@ -121,33 +130,33 @@ function mergeVideoRecords(blobVideos: VideoMeta[], localVideos: VideoMeta[]) {
   })
 }
 
-export async function readPhotos(): Promise<PhotoMeta[]> {
+export async function readPhotos(options?: ReadStorageOptions): Promise<PhotoMeta[]> {
   const localPhotos = readLocalJson<PhotoMeta[]>(PHOTOS_JSON) ?? []
 
   if (useBlobStorage()) {
-    const photos = await readBlobJson<PhotoMeta[]>(BLOB_PHOTOS_JSON)
+    const photos = await readBlobJson<PhotoMeta[]>(BLOB_PHOTOS_JSON, options)
     if (photos) return mergePhotoRecords(photos, localPhotos)
   }
 
   return localPhotos
 }
 
-export async function readVideos(): Promise<VideoMeta[]> {
+export async function readVideos(options?: ReadStorageOptions): Promise<VideoMeta[]> {
   const localVideos = readLocalJson<VideoMeta[]>(VIDEOS_JSON) ?? []
 
   if (useBlobStorage()) {
-    const videos = await readBlobJson<VideoMeta[]>(BLOB_VIDEOS_JSON)
+    const videos = await readBlobJson<VideoMeta[]>(BLOB_VIDEOS_JSON, options)
     if (videos) return mergeVideoRecords(videos, localVideos)
   }
 
   return localVideos
 }
 
-export async function readHeroVideos(): Promise<HeroVideoConfig> {
+export async function readHeroVideos(options?: ReadStorageOptions): Promise<HeroVideoConfig> {
   const localHeroVideos = readLocalJson<HeroVideoConfig>(HERO_VIDEOS_JSON)
 
   if (useBlobStorage()) {
-    const heroVideos = await readBlobJson<HeroVideoConfig>(BLOB_HERO_VIDEOS_JSON)
+    const heroVideos = await readBlobJson<HeroVideoConfig>(BLOB_HERO_VIDEOS_JSON, options)
     if (heroVideos) {
       return normalizeHeroVideos(heroVideos)
     }
@@ -156,9 +165,9 @@ export async function readHeroVideos(): Promise<HeroVideoConfig> {
   return localHeroVideos ? normalizeHeroVideos(localHeroVideos) : DEFAULT_HERO_VIDEOS
 }
 
-export async function readLayout(photos: PhotoMeta[]): Promise<LayoutData> {
+export async function readLayout(photos: PhotoMeta[], options?: ReadStorageOptions): Promise<LayoutData> {
   if (useBlobStorage()) {
-    const layout = await readBlobJson<LayoutData>(BLOB_LAYOUT_JSON)
+    const layout = await readBlobJson<LayoutData>(BLOB_LAYOUT_JSON, options)
     if (
       layout &&
       typeof layout.grid?.cols === "number" &&
@@ -187,11 +196,15 @@ export async function readLayout(photos: PhotoMeta[]): Promise<LayoutData> {
   }
 }
 
-export async function readPortfolioData(): Promise<{ photos: PhotoMeta[]; videos: VideoMeta[]; heroVideos: HeroVideoConfig; layout: LayoutData }> {
-  const photos = await readPhotos()
-  const videos = await readVideos()
-  const heroVideos = await readHeroVideos()
-  const layout = await readLayout(photos)
+export async function readPortfolioData(
+  options?: ReadStorageOptions
+): Promise<{ photos: PhotoMeta[]; videos: VideoMeta[]; heroVideos: HeroVideoConfig; layout: LayoutData }> {
+  const [photos, videos, heroVideos] = await Promise.all([
+    readPhotos(options),
+    readVideos(options),
+    readHeroVideos(options),
+  ])
+  const layout = await readLayout(photos, options)
   return { photos, videos, heroVideos, layout }
 }
 

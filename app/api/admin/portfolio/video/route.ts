@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { revalidatePath } from "next/cache"
 import { requireAdminAuth } from "@/lib/portfolio/admin-auth"
 import {
   deletePortfolioVideo,
@@ -23,7 +24,7 @@ export async function DELETE(request: Request) {
   }
 
   try {
-    const videos = await readVideos()
+    const videos = await readVideos({ fresh: true })
     const video = videos.find((item) => item.id === videoId)
     if (!video) {
       return NextResponse.json({ error: "Video not found" }, { status: 404 })
@@ -32,6 +33,8 @@ export async function DELETE(request: Request) {
     const nextVideos = videos.filter((item) => item.id !== videoId)
     await deletePortfolioVideo(video)
     await saveVideosData(nextVideos)
+    revalidatePath("/")
+    revalidatePath("/portfolio")
 
     return NextResponse.json({ ok: true })
   } catch (error) {

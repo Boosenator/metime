@@ -22,6 +22,7 @@ export const metadata: Metadata = {
   ...buildDefaultMetadata(),
   icons: {
     icon: [
+      { url: "/favicon.ico", sizes: "any" },
       { url: "/icon-64x64.png", sizes: "64x64", type: "image/png" },
     ],
     apple: "/apple-icon.png",
@@ -42,6 +43,13 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="uk" className={`${cormorant.variable} ${dmSans.variable}`}>
+      <head>
+        <link
+          rel="preconnect"
+          href="https://pvkfjwkaaidqblea.public.blob.vercel-storage.com"
+          crossOrigin="anonymous"
+        />
+      </head>
       <Script
         id="gtm"
         strategy="afterInteractive"

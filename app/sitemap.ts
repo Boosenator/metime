@@ -5,13 +5,30 @@ import { readBlogPosts } from "@/lib/blog/storage"
 
 export const revalidate = 3600
 
-function dateStr(date: Date | string): string {
-  return new Date(date).toISOString().split("T")[0]
+function validDateStr(value?: string): string | undefined {
+  if (!value) return undefined
+  const parsed = new Date(value)
+  if (Number.isNaN(parsed.getTime())) return undefined
+  return parsed.toISOString().split("T")[0]
 }
 
-const deployDateStr = process.env.VERCEL_GIT_COMMIT_DATE
-  ? dateStr(process.env.VERCEL_GIT_COMMIT_DATE)
-  : dateStr(new Date())
+function latestDateStr(values: Array<string | undefined>): string | undefined {
+  let latestMs = -Infinity
+  let latestIso: string | undefined
+
+  for (const value of values) {
+    if (!value) continue
+    const parsed = new Date(value)
+    const ms = parsed.getTime()
+    if (Number.isNaN(ms)) continue
+    if (ms > latestMs) {
+      latestMs = ms
+      latestIso = parsed.toISOString().split("T")[0]
+    }
+  }
+
+  return latestIso
+}
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const posts = await readBlogPosts()
@@ -19,33 +36,47 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const services = readServicesSync()
 
-  const serviceEntries: MetadataRoute.Sitemap = services.map((s) => ({
-    url: absoluteUrl(`/${s.slug}`),
-    lastModified: deployDateStr,
-    changeFrequency: "monthly",
-    priority: 0.8,
-  }))
+  const serviceEntries: MetadataRoute.Sitemap = services.map((s) => {
+    const lastModified = latestDateStr(s.topics.map((t) => t.publishedAt))
+    return {
+      url: absoluteUrl(`/${s.slug}`),
+      ...(lastModified ? { lastModified } : {}),
+    }
+  })
 
   const topicEntries: MetadataRoute.Sitemap = services.flatMap((s) =>
-    s.topics.map((t) => ({
-      url: absoluteUrl(`/${s.slug}/${t.slug}`),
-      lastModified: dateStr(t.publishedAt),
-      changeFrequency: "monthly" as const,
-      priority: 0.6,
-    }))
+    s.topics.map((t) => {
+      const lastModified = validDateStr(t.publishedAt)
+      return {
+        url: absoluteUrl(`/${s.slug}/${t.slug}`),
+        ...(lastModified ? { lastModified } : {}),
+      }
+    })
   )
 
-  const blogEntries: MetadataRoute.Sitemap = publishedPosts.map((p) => ({
-    url: absoluteUrl(`/blog/${p.slug}`),
-    lastModified: dateStr(p.updatedAt),
-    changeFrequency: "monthly" as const,
-    priority: 0.65,
-  }))
+  const blogEntries: MetadataRoute.Sitemap = publishedPosts.map((p) => {
+    const lastModified = validDateStr(p.updatedAt || p.publishedAt)
+    return {
+      url: absoluteUrl(`/blog/${p.slug}`),
+      ...(lastModified ? { lastModified } : {}),
+    }
+  })
+
+  const latestBlogDate = latestDateStr(publishedPosts.map((p) => p.updatedAt || p.publishedAt))
+  const blogIndexEntry: MetadataRoute.Sitemap =
+    publishedPosts.length > 0
+      ? [
+          {
+            url: absoluteUrl("/blog"),
+            ...(latestBlogDate ? { lastModified: latestBlogDate } : {}),
+          },
+        ]
+      : []
 
   return [
-    { url: absoluteUrl("/"), lastModified: deployDateStr, changeFrequency: "weekly", priority: 1 },
-    { url: absoluteUrl("/portfolio"), lastModified: deployDateStr, changeFrequency: "weekly", priority: 0.9 },
-    { url: absoluteUrl("/blog"), lastModified: deployDateStr, changeFrequency: "weekly", priority: 0.75 },
+    { url: absoluteUrl("/") },
+    { url: absoluteUrl("/portfolio") },
+    ...blogIndexEntry,
     ...serviceEntries,
     ...topicEntries,
     ...blogEntries,

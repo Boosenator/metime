@@ -105,6 +105,7 @@ export default async function Home() {
           <Hero
             desktopVideoSrcs={desktopHeroVideoSrcs}
             mobileVideoSrcs={mobileHeroVideoSrcs}
+            portfolioCount={activePhotos.length + activeVideos.length}
           />
           <div className="fade-in-section">
             <PortfolioClient cells={cells} grid={layout.grid} photos={activePhotos} videos={activeVideos} />

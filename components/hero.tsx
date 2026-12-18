@@ -2,7 +2,10 @@
 
 import { useEffect, useRef, useState } from "react"
 import { ChevronDown } from "lucide-react"
-import { useI18n } from "@/lib/i18n"
+import { formatHeroSeoText, useI18n } from "@/lib/i18n"
+
+const HERO_POSTER = "/images/hero.jpg"
+const DESKTOP_MEDIA_QUERY = "(min-width: 768px)"
 
 function pickRandom(srcs: string[]): string | null {
   if (srcs.length === 0) return null
@@ -12,63 +15,64 @@ function pickRandom(srcs: string[]): string | null {
 export function Hero({
   desktopVideoSrcs,
   mobileVideoSrcs,
+  portfolioCount,
 }: {
   desktopVideoSrcs: string[]
   mobileVideoSrcs: string[]
+  portfolioCount?: number
 }) {
-  const { t } = useI18n()
-  const desktopVideoRef = useRef<HTMLVideoElement>(null)
-  const mobileVideoRef = useRef<HTMLVideoElement>(null)
-  const [desktopVideoSrc, setDesktopVideoSrc] = useState<string | null>(null)
-  const [mobileVideoSrc, setMobileVideoSrc] = useState<string | null>(null)
+  const { locale, t } = useI18n()
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [isDesktop, setIsDesktop] = useState<boolean | null>(null)
+  const [activeVideoSrc, setActiveVideoSrc] = useState<string | null>(null)
 
   useEffect(() => {
-    setDesktopVideoSrc(pickRandom(desktopVideoSrcs))
-    setMobileVideoSrc(pickRandom(mobileVideoSrcs))
-  }, [desktopVideoSrcs, mobileVideoSrcs])
+    const mediaQuery = window.matchMedia(DESKTOP_MEDIA_QUERY)
+    const updateViewport = () => setIsDesktop(mediaQuery.matches)
+    updateViewport()
+    mediaQuery.addEventListener("change", updateViewport)
+    return () => mediaQuery.removeEventListener("change", updateViewport)
+  }, [])
+
+  useEffect(() => {
+    if (isDesktop === null) return
+    const sources = isDesktop ? desktopVideoSrcs : mobileVideoSrcs
+    setActiveVideoSrc(pickRandom(sources))
+  }, [isDesktop, desktopVideoSrcs, mobileVideoSrcs])
 
   useEffect(() => {
     // Fallback: деякі браузери ігнорують autoplay до взаємодії
-    for (const ref of [desktopVideoRef, mobileVideoRef]) {
-      const v = ref.current
-      if (!v || !v.paused) continue
-      v.play().catch(() => {})
-    }
-  }, [desktopVideoSrc, mobileVideoSrc])
+    const video = videoRef.current
+    if (!video || !video.paused) return
+    video.play().catch(() => {})
+  }, [activeVideoSrc])
 
   return (
     <section
       className="relative flex items-center justify-center overflow-hidden"
       style={{ height: "100svh", transform: "translateZ(0)" }}
     >
-      {/* Background video — Desktop (16:9) */}
-      <div className="absolute inset-0 hidden md:block" style={{ transform: "translateZ(0)" }}>
-        {desktopVideoSrc ? (
+      {/* Background poster + single viewport-appropriate video */}
+      <div className="absolute inset-0" style={{ transform: "translateZ(0)" }}>
+        <img
+          src={HERO_POSTER}
+          alt=""
+          aria-hidden="true"
+          fetchPriority="high"
+          className="h-full w-full object-cover"
+        />
+        {activeVideoSrc ? (
           <video
-            ref={desktopVideoRef}
-            src={desktopVideoSrc}
+            key={activeVideoSrc}
+            ref={videoRef}
+            src={activeVideoSrc}
+            poster={HERO_POSTER}
             autoPlay
             loop
             muted
             playsInline
-            preload="auto"
-            className="h-full w-full object-cover"
-          />
-        ) : null}
-      </div>
-
-      {/* Background video — Mobile (9:16) */}
-      <div className="absolute inset-0 md:hidden" style={{ transform: "translateZ(0)" }}>
-        {mobileVideoSrc ? (
-          <video
-            ref={mobileVideoRef}
-            src={mobileVideoSrc}
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
-            className="h-full w-full object-cover"
+            preload={isDesktop ? "metadata" : "none"}
+            className="absolute inset-0 h-full w-full object-cover"
           />
         ) : null}
       </div>
@@ -95,7 +99,7 @@ export function Hero({
           {t.hero.cta}
         </a>
         <p className="mx-auto mt-8 max-w-sm text-[11px] leading-relaxed text-gray-mid/60">
-          {t.hero.seoText}
+          {formatHeroSeoText(locale, portfolioCount)}
         </p>
       </div>
 

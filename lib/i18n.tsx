@@ -126,7 +126,7 @@ const translations: Record<Locale, Translations> = {
       location: "Черкаси, Україна",
       cta: "Записатися на зйомку",
       scroll: "Далі",
-      seoText: "MeTime Studio — фото та відеостудія у Черкасах. Знімаємо весілля, love story, дітей, танці та бренд-контент. Понад 170 робіт у портфоліо.",
+      seoText: "MeTime Studio — фото та відеостудія у Черкасах. Знімаємо весілля, love story, дітей, танці та бренд-контент.",
     },
     services: {
       sectionLabel: "Послуги",
@@ -418,7 +418,7 @@ const translations: Record<Locale, Translations> = {
       location: "Cherkasy, Ukraine",
       cta: "Book a Shoot",
       scroll: "Scroll",
-      seoText: "MeTime Studio is a photo and video studio in Cherkasy. We capture weddings, love stories, kids, dance, and brand content. More than 170 works in the portfolio.",
+      seoText: "MeTime Studio is a photo and video studio in Cherkasy. We capture weddings, love stories, kids, dance, and brand content.",
     },
     services: {
       sectionLabel: "Services",
@@ -794,6 +794,27 @@ export function I18nProvider({ children }: { children: ReactNode }) {
       {children}
     </I18nContext.Provider>
   )
+}
+
+function ukWorksLabel(count: number): string {
+  const mod100 = count % 100
+  const mod10 = count % 10
+  if (mod100 >= 11 && mod100 <= 14) return "робіт"
+  if (mod10 === 1) return "робота"
+  if (mod10 >= 2 && mod10 <= 4) return "роботи"
+  return "робіт"
+}
+
+export function formatHeroSeoText(locale: Locale, portfolioCount?: number): string {
+  const base = translations[locale].hero.seoText
+  if (typeof portfolioCount !== "number" || !Number.isFinite(portfolioCount) || portfolioCount <= 0) {
+    return base
+  }
+  const count = Math.floor(portfolioCount)
+  if (locale === "en") {
+    return `${base} ${count} ${count === 1 ? "work" : "works"} in the portfolio.`
+  }
+  return `${base} ${count} ${ukWorksLabel(count)} у портфоліо.`
 }
 
 export function useI18n() {

@@ -10,17 +10,26 @@ import { readServicesSync } from "@/lib/services/storage"
 export const revalidate = 3600
 
 export async function generateMetadata(): Promise<Metadata> {
-  const { photos } = await readPortfolioData()
-  const count = photos.filter((p) => !p.excluded).length
+  const { photos, videos } = await readPortfolioData()
+  const activePhotosCount = photos.filter((p) => !p.excluded).length
+  const totalCount = activePhotosCount + videos.filter((v) => !v.excluded).length
+  const description =
+    totalCount > 0
+      ? `Портфоліо MeTime Studio — ${totalCount} робіт з весільної, танцювальної, дитячої та портретної зйомки у Черкасах.`
+      : "Портфоліо MeTime Studio — весільна, танцювальна, дитяча, портретна та бренд-зйомка у Черкасах."
+  const ogDescription =
+    activePhotosCount > 0
+      ? `${activePhotosCount} фотоісторій MeTime Studio: весілля, танці, діти, портрет, бренд-зйомка у Черкасах.`
+      : "Фотоісторії MeTime Studio: весілля, танці, діти, портрет, бренд-зйомка у Черкасах."
   return {
     title: "Портфоліо",
-    description: `Портфоліо MeTime Studio — ${count}+ робіт з весільної, танцювальної, дитячої та портретної зйомки у Черкасах.`,
+    description,
     alternates: {
       canonical: "/portfolio",
     },
     openGraph: {
       title: `Портфоліо | ${SITE_NAME}`,
-      description: `${count}+ фотоісторій MeTime Studio: весілля, танці, діти, портрет, бренд-зйомка у Черкасах.`,
+      description: ogDescription,
       url: absoluteUrl("/portfolio"),
       images: [
         {
