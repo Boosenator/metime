@@ -95,6 +95,10 @@ export function StageCanvas({
             stop()
             setStatus("lost")
           },
+          onLoadFailed: () => {
+            stop()
+            setStatus("failed")
+          },
         })
         raf = requestAnimationFrame(() => {
           raf = requestAnimationFrame(() => setStatus("ready"))
@@ -158,21 +162,24 @@ export function StageCanvas({
             {status === "unsupported" &&
               "Цей браузер не показує 3D. Обирайте далі: замовлення складеться й без картинки."}
             {status === "failed" &&
-              "3D не завантажилось. Обирайте далі: замовлення складеться й без картинки."}
-            {status === "lost" && (
-              <>
-                Браузер зупинив 3D. Усе, що ви обрали, на місці.
-                <button
-                  type="button"
-                  onClick={() => {
-                    setStatus("loading")
-                    setAttempt((value) => value + 1)
-                  }}
-                  className="mx-auto mt-3 block min-h-11 border-b border-wine px-2 text-cream"
-                >
-                  Увімкнути знову
-                </button>
-              </>
+              "3D не завантажилось. Замовлення складеться й без картинки. Якщо оновити сторінку, сцена лишиться, а форму доведеться заповнити знову."}
+            {status === "lost" && "Браузер зупинив 3D. Усе, що ви обрали, на місці."}
+            {(status === "lost" || status === "failed") && (
+              <button
+                type="button"
+                onClick={() => {
+                  // Збирач запам'ятовує невдале завантаження файлу: без перезавантаження повтор не допоможе.
+                  if (status === "failed") {
+                    window.location.reload()
+                    return
+                  }
+                  setStatus("loading")
+                  setAttempt((value) => value + 1)
+                }}
+                className="mx-auto mt-3 block min-h-11 border-b border-wine px-2 text-cream"
+              >
+                {status === "failed" ? "Оновити сторінку" : "Увімкнути знову"}
+              </button>
             )}
           </div>
         </div>

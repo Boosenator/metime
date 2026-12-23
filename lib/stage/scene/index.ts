@@ -187,7 +187,7 @@ class Engine implements StageEngine {
         if (!this.disposed && this.wanted === look) this.request()
       },
       () => {
-        // Поза не завантажилась: лишаємо попередню сцену, наступний вибір спробує знову.
+        if (!this.disposed && this.wanted === look) this.options.onLoadFailed?.()
       },
     )
   }
